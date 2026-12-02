@@ -44,6 +44,18 @@ class MfaServiceTest extends MfaPluginTestCase
 
     // -------------------------------------------------------------------------
     // generateSecret
+
+    public function testGeneratedSecretIs32Base32CharactersAndWorksWithTotp()
+    {
+        $secret = $this->service->generateSecret();
+
+        $this->assertMatchesRegularExpression('/^[A-Z2-7]{32}$/', $secret);
+        $this->assertNotSame($secret, $this->service->generateSecret());
+
+        $code = \OTPHP\TOTP::createFromSecret($secret)->now();
+        $this->assertTrue(\OTPHP\TOTP::createFromSecret($secret)->verify($code));
+        $this->assertSame('XXXX XXXX XXXX XXXX XXXX XXXX XXXX XXXX', preg_replace('/[A-Z2-7]/', 'X', $this->service->getManualEntryKey($secret)));
+    }
     // -------------------------------------------------------------------------
 
     /**

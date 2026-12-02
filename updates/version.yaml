@@ -1,3 +1,5 @@
 v1.0.0:
     - Initial release of MFA
     - create_mfa_settings_table.php
+v1.0.1:
+    - Setup keys are 32 characters (160 bits), short enough to type into an authenticator app by hand.

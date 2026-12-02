@@ -90,9 +90,10 @@ class MfaService
      */
     public function generateSecret(): string
     {
-        $totp = TOTP::create();
-
-        return $totp->getSecret();
+        // 160 bits, the RFC 4226 recommended length: a 32-character key that
+        // is practical to type into an authenticator app by hand. The library's
+        // own default (512 bits, 103 characters) is not.
+        return \ParagonIE\ConstantTime\Base32::encodeUpperUnpadded(random_bytes(20));
     }
 
     /**
