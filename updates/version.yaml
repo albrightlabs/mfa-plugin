@@ -1,0 +1,3 @@
+v1.0.0:
+    - Initial release of MFA
+    - create_mfa_settings_table.php

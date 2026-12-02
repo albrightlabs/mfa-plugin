@@ -1,0 +1,183 @@
+<?php
+    $realUser = \Albrightlabs\Mfa\Classes\MfaGate::realUser();
+
+    if (!$realUser || !$realUser->isSuperUser()) {
+        return;
+    }
+?>
+<?php
+    use Albrightlabs\Mfa\Models\MfaSetting;
+    use Carbon\Carbon;
+
+    $targetUser = $formModel ?? null;
+    $setting    = $targetUser ? MfaSetting::where('user_id', $targetUser->id)->first() : null;
+
+    $isEnabled     = $setting && $setting->is_enabled;
+    $inGracePeriod = !$isEnabled
+        && $setting
+        && $setting->grace_period_expires_at
+        && !Carbon::parse($setting->grace_period_expires_at)->isPast();
+
+    $gracePeriodExpiry = $setting && $setting->grace_period_expires_at
+        ? Carbon::parse($setting->grace_period_expires_at)
+        : null;
+
+    $enabledAt = $isEnabled && $setting->enabled_at
+        ? Carbon::parse($setting->enabled_at)
+        : null;
+?>
+<div id="mfa-admin-controls-container">
+
+    <style>
+        .mfa-status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 16px;
+            border-radius: 6px;
+            font-weight: 500;
+            width: 100%;
+        }
+        .mfa-status-indicator .mfa-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .mfa-status-enabled {
+            background-color: var(--oc-callout-success-bg, #ecf7da);
+            color: var(--bs-body-color, #333);
+            border: 1px solid var(--bs-success-border-subtle, #c3e6cb);
+        }
+        .mfa-status-enabled .mfa-dot {
+            background-color: var(--bs-success, #86cb43);
+        }
+        .mfa-status-grace {
+            background-color: var(--oc-callout-warning-bg, #faf6e2);
+            color: var(--bs-body-color, #333);
+            border: 1px solid var(--bs-warning-border-subtle, #ffeeba);
+        }
+        .mfa-status-grace .mfa-dot {
+            background-color: var(--bs-warning, #f0ad4e);
+        }
+        .mfa-status-required {
+            background-color: var(--oc-callout-danger-bg, #fadad7);
+            color: var(--bs-body-color, #333);
+            border: 1px solid var(--bs-danger-border-subtle, #f5c6cb);
+        }
+        .mfa-status-required .mfa-dot {
+            background-color: var(--bs-danger, #ff3e1d);
+        }
+        @media (max-width: 576px) {
+            .mfa-admin-actions .btn {
+                width: 100%;
+                text-align: center;
+            }
+        }
+    </style>
+
+    <?php if ($isEnabled): ?>
+
+        <div class="mfa-status-indicator mfa-status-enabled mb-3">
+            <span class="mfa-dot"></span>
+            <span>
+                <?= __('Enabled') ?>
+                <?php if ($enabledAt): ?>
+                    &mdash; <?= e(__('since :date', ['date' => $enabledAt->format('F j, Y')])) ?>
+                <?php endif ?>
+            </span>
+        </div>
+
+        <p class="text-muted mb-3">
+            <?= __('This user has two-factor authentication enabled. You can reset their MFA if they are locked out.') ?>
+        </p>
+
+        <div class="d-flex flex-wrap gap-2 align-items-start mfa-admin-actions">
+            <button
+                type="button"
+                class="btn btn-warning"
+                id="mfa-admin-reset-toggle"
+                aria-expanded="false"
+                aria-controls="mfa-admin-reset-confirm">
+                <?= __('Reset MFA') ?>
+            </button>
+        </div>
+
+        <!-- Confirmation panel -->
+        <div id="mfa-admin-reset-confirm" class="mt-3 p-3 bg-light border rounded" style="display:none;">
+            <p class="text-danger mb-2">
+                <strong><?= __('Confirm MFA Reset') ?></strong>
+            </p>
+            <p class="mb-3">
+                <?= __('This will clear the user\'s authenticator configuration and recovery codes. They must set up MFA again on their next page, with no grace period.') ?>
+            </p>
+            <div class="d-flex flex-wrap gap-2 align-items-center mfa-admin-actions">
+                <button
+                    type="button"
+                    class="btn btn-danger"
+                    data-request="onResetMfa"
+                    data-request-data="user_id: <?= e($targetUser->id) ?>"
+                    data-load-indicator="<?= e(__('Resetting...')) ?>">
+                    <?= __('Confirm Reset') ?>
+                </button>
+                <button
+                    type="button"
+                    class="btn btn-default"
+                    id="mfa-admin-reset-cancel">
+                    <?= __('Cancel') ?>
+                </button>
+            </div>
+        </div>
+
+        <script>
+            (function () {
+                var toggleBtn = document.getElementById('mfa-admin-reset-toggle');
+                var cancelBtn = document.getElementById('mfa-admin-reset-cancel');
+                var panel     = document.getElementById('mfa-admin-reset-confirm');
+
+                if (toggleBtn && panel) {
+                    toggleBtn.addEventListener('click', function () {
+                        var isHidden = panel.style.display === 'none' || panel.style.display === '';
+                        panel.style.display = isHidden ? 'block' : 'none';
+                        this.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+                    });
+                }
+
+                if (cancelBtn && panel && toggleBtn) {
+                    cancelBtn.addEventListener('click', function () {
+                        panel.style.display = 'none';
+                        toggleBtn.setAttribute('aria-expanded', 'false');
+                    });
+                }
+            })();
+        </script>
+
+    <?php elseif ($inGracePeriod): ?>
+
+        <div class="mfa-status-indicator mfa-status-grace mb-3">
+            <span class="mfa-dot"></span>
+            <span>
+                <?= __('Not Enabled') ?>
+                &mdash;
+                <?= e(__('Grace period expires :date', ['date' => $gracePeriodExpiry->format('F j, Y')])) ?>
+            </span>
+        </div>
+
+        <p class="text-muted">
+            <?= __('This user has not yet set up two-factor authentication. They are currently within their grace period.') ?>
+        </p>
+
+    <?php else: ?>
+
+        <div class="mfa-status-indicator mfa-status-required mb-3">
+            <span class="mfa-dot"></span>
+            <span><?= __('Not Set Up') ?></span>
+        </div>
+
+        <p class="text-muted">
+            <?= __('This user has not set up two-factor authentication and their grace period has expired or not started.') ?>
+        </p>
+
+    <?php endif ?>
+
+</div>

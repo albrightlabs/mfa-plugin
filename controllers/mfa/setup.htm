@@ -1,0 +1,56 @@
+<div id="mfa-setup-container">
+<h2><?= __('Set Up Two-Factor Authentication') ?></h2>
+
+<p><?= __('Scan the QR code below with your authenticator app (e.g. Google Authenticator, Authy), then enter the 6-digit code to confirm. You will then get a set of recovery codes.') ?></p>
+
+<?= Form::ajax('onEnable') ?>
+    <div class="form-elements" role="form">
+
+        <!-- QR Code -->
+        <?php if ($qrCodeDataUri): ?>
+            <div class="form-group text-center">
+                <img src="<?= e($qrCodeDataUri) ?>" alt="<?= __('MFA QR Code') ?>" width="200" height="200" />
+            </div>
+        <?php endif ?>
+
+        <!-- Manual Entry Key -->
+        <div class="form-group">
+            <label class="form-label">
+                <?= __('Or enter this key manually:') ?>
+            </label>
+            <code class="d-block p-2 bg-light border rounded" style="letter-spacing: 0.1em; font-size: 1.1em;">
+                <?= e($manualKey) ?>
+            </code>
+        </div>
+
+        <!-- Verification Code -->
+        <div class="form-group">
+            <label class="form-label" for="mfa-setup-code-input">
+                <?= __('Verification Code') ?>
+            </label>
+
+            <input
+                type="text"
+                name="code"
+                id="mfa-setup-code-input"
+                class="form-control"
+                autocomplete="one-time-code"
+                inputmode="numeric"
+                pattern="[0-9]*"
+                maxlength="6" />
+        </div>
+
+        <!-- Submit -->
+        <button type="submit" class="btn btn-primary">
+            <?= __('Enable MFA') ?>
+        </button>
+
+        <p class="pull-right forgot-password">
+            <a href="<?= Backend::url('backend/auth/signout') ?>" class="text-muted">
+                <?= e(trans('backend::lang.account.sign_out')) ?>
+            </a>
+        </p>
+
+    </div>
+<?= Form::close() ?>
+</div>

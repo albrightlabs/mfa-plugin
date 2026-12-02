@@ -1,0 +1,12 @@
+fields:
+    grace_period_days:
+        label: Grace Period Days
+        comment: Number of days users have to set up MFA before it is required.
+        type: number
+        default: 7
+        span: left
+    issuer_name:
+        label: Issuer Name
+        comment: The name displayed in authenticator apps.
+        type: text
+        span: right

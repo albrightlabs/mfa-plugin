@@ -1,0 +1,246 @@
+<?php
+    use Albrightlabs\Mfa\Models\MfaSetting;
+    use Carbon\Carbon;
+
+    $user    = BackendAuth::getUser();
+    $setting = $user ? MfaSetting::where('user_id', $user->id)->first() : null;
+
+    $isEnabled     = $setting && $setting->is_enabled;
+    $inGracePeriod = !$isEnabled
+        && $setting
+        && $setting->grace_period_expires_at
+        && !Carbon::parse($setting->grace_period_expires_at)->isPast();
+
+    $gracePeriodExpiry = $setting && $setting->grace_period_expires_at
+        ? Carbon::parse($setting->grace_period_expires_at)
+        : null;
+
+    $enabledAt = $isEnabled && $setting->enabled_at
+        ? Carbon::parse($setting->enabled_at)
+        : null;
+
+    $recoveryCodes     = $recoveryCodes ?? [];
+    $recoveryCodeCount = $isEnabled ? count($setting->recovery_codes ?: []) : 0;
+?>
+<div id="mfa-profile-container">
+
+    <style>
+        .mfa-status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 16px;
+            border-radius: 6px;
+            font-weight: 500;
+            width: 100%;
+        }
+        .mfa-status-indicator .mfa-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .mfa-status-enabled {
+            background-color: var(--oc-callout-success-bg, #ecf7da);
+            color: var(--bs-body-color, #333);
+            border: 1px solid var(--bs-success-border-subtle, #c3e6cb);
+        }
+        .mfa-status-enabled .mfa-dot {
+            background-color: var(--bs-success, #86cb43);
+        }
+        .mfa-status-grace {
+            background-color: var(--oc-callout-warning-bg, #faf6e2);
+            color: var(--bs-body-color, #333);
+            border: 1px solid var(--bs-warning-border-subtle, #ffeeba);
+        }
+        .mfa-status-grace .mfa-dot {
+            background-color: var(--bs-warning, #f0ad4e);
+        }
+        .mfa-status-required {
+            background-color: var(--oc-callout-danger-bg, #fadad7);
+            color: var(--bs-body-color, #333);
+            border: 1px solid var(--bs-danger-border-subtle, #f5c6cb);
+        }
+        .mfa-status-required .mfa-dot {
+            background-color: var(--bs-danger, #ff3e1d);
+        }
+        @media (max-width: 576px) {
+            .mfa-actions .btn {
+                width: 100%;
+                text-align: center;
+            }
+        }
+    </style>
+
+    <?php if ($isEnabled): ?>
+
+        <div class="mfa-status-indicator mfa-status-enabled mb-3">
+            <span class="mfa-dot"></span>
+            <span>
+                <?= __('Enabled') ?>
+                <?php if ($enabledAt): ?>
+                    &mdash; <?= e(__('since :date', ['date' => $enabledAt->format('F j, Y')])) ?>
+                <?php endif ?>
+            </span>
+        </div>
+
+        <?php if ($recoveryCodes): ?>
+            <?= $this->makePartial('$/albrightlabs/mfa/controllers/mfa/_mfa_recovery_codes.htm', ['recoveryCodes' => $recoveryCodes]) ?>
+        <?php endif ?>
+
+        <div class="mt-3 mb-3">
+            <strong><?= e(__('Recovery codes: :count unused', ['count' => $recoveryCodeCount])) ?></strong>
+            <div class="form-group mt-2 mb-2">
+                <label class="form-label" for="mfa-regenerate-code">
+                    <?= __('Current authenticator code') ?>
+                </label>
+                <input
+                    type="text"
+                    id="mfa-regenerate-code"
+                    name="regenerate_code"
+                    class="form-control"
+                    autocomplete="one-time-code"
+                    inputmode="numeric"
+                    pattern="[0-9]*"
+                    maxlength="6"
+                    placeholder="000000"
+                    style="max-width: 180px;" />
+                <small class="form-text text-muted">
+                    <?= __('Generating new codes replaces all of your old ones.') ?>
+                </small>
+            </div>
+            <button
+                type="button"
+                class="btn btn-default"
+                data-request="onRegenerateRecoveryCodes"
+                data-load-indicator="<?= e(__('Generating...')) ?>">
+                <?= __('Generate new recovery codes') ?>
+            </button>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 align-items-start mfa-actions">
+            <button
+                type="button"
+                class="btn btn-danger"
+                id="mfa-disable-toggle"
+                aria-expanded="false"
+                aria-controls="mfa-disable-form-wrapper">
+                <?= __('Disable MFA') ?>
+            </button>
+        </div>
+
+        <!-- Inline disable form -->
+        <div id="mfa-disable-form-wrapper" class="mt-3 p-3 bg-light border rounded" style="display:none;">
+            <p class="text-danger">
+                <strong><?= __('Disable Two-Factor Authentication') ?></strong><br>
+                <?= __('Enter your current 6-digit authenticator code to confirm.') ?>
+            </p>
+            <div class="form-group mb-3">
+                <label class="form-label" for="mfa-disable-code">
+                    <?= __('Verification Code') ?>
+                </label>
+                <input
+                    type="text"
+                    id="mfa-disable-code"
+                    name="code"
+                    class="form-control"
+                    autocomplete="one-time-code"
+                    inputmode="numeric"
+                    pattern="[0-9]*"
+                    maxlength="6"
+                    placeholder="000000"
+                    style="max-width: 180px;" />
+            </div>
+            <div class="d-flex flex-wrap gap-2 align-items-center mfa-actions">
+                <button
+                    type="button"
+                    class="btn btn-danger"
+                    data-request="onDisableMfa"
+                    data-load-indicator="<?= e(__('Disabling...')) ?>">
+                    <?= __('Confirm Disable') ?>
+                </button>
+                <button
+                    type="button"
+                    class="btn btn-default"
+                    id="mfa-disable-cancel">
+                    <?= __('Cancel') ?>
+                </button>
+            </div>
+        </div>
+
+        <script>
+            (function () {
+                var toggleBtn = document.getElementById('mfa-disable-toggle');
+                var cancelBtn = document.getElementById('mfa-disable-cancel');
+                var wrapper   = document.getElementById('mfa-disable-form-wrapper');
+                var codeInput = document.getElementById('mfa-disable-code');
+
+                if (toggleBtn && wrapper) {
+                    toggleBtn.addEventListener('click', function () {
+                        var isHidden = wrapper.style.display === 'none' || wrapper.style.display === '';
+                        wrapper.style.display = isHidden ? 'block' : 'none';
+                        this.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+                        if (isHidden && codeInput) {
+                            codeInput.focus();
+                        }
+                    });
+                }
+
+                if (cancelBtn && wrapper && toggleBtn) {
+                    cancelBtn.addEventListener('click', function () {
+                        wrapper.style.display = 'none';
+                        toggleBtn.setAttribute('aria-expanded', 'false');
+                    });
+                }
+            })();
+        </script>
+
+    <?php elseif ($inGracePeriod): ?>
+
+        <div class="mfa-status-indicator mfa-status-grace mb-3">
+            <span class="mfa-dot"></span>
+            <span>
+                <?= __('Not Enabled') ?>
+                &mdash;
+                <?= e(__('Grace period expires :date', ['date' => $gracePeriodExpiry->format('F j, Y')])) ?>
+            </span>
+        </div>
+
+        <p class="text-muted"><?= __('Two-factor authentication is not yet enabled. You are within your setup grace period.') ?></p>
+
+        <div class="d-flex flex-wrap gap-2 align-items-start mfa-actions">
+            <button
+                type="button"
+                class="btn btn-success"
+                data-request="onGetMfaSetup"
+                data-load-indicator="<?= e(__('Loading...')) ?>">
+                <?= __('Enable MFA') ?>
+            </button>
+        </div>
+
+        <div id="mfa-setup-area"></div>
+
+    <?php else: ?>
+
+        <div class="mfa-status-indicator mfa-status-required mb-3">
+            <span class="mfa-dot"></span>
+            <span><?= __('Required — Not Set Up') ?></span>
+        </div>
+
+        <p class="text-danger"><?= __('Two-factor authentication is required. Please set it up to maintain access.') ?></p>
+
+        <div class="d-flex flex-wrap gap-2 align-items-start mfa-actions">
+            <button
+                type="button"
+                class="btn btn-primary"
+                data-request="onGetMfaSetup"
+                data-load-indicator="<?= e(__('Loading...')) ?>">
+                <?= __('Set Up MFA Now') ?>
+            </button>
+        </div>
+
+        <div id="mfa-setup-area"></div>
+
+    <?php endif ?>
+
+</div>

@@ -1,0 +1,17 @@
+<?php
+use Albrightlabs\Mfa\Models\MfaSetting;
+
+$setting = MfaSetting::where('user_id', $record->id)->first();
+
+if ($setting && $setting->is_enabled) {
+    $statusClass = 'text-success';
+    $statusText = 'Enabled';
+} elseif ($setting && $setting->grace_period_expires_at && \Carbon\Carbon::parse($setting->grace_period_expires_at)->isFuture()) {
+    $statusClass = 'text-warning';
+    $statusText = 'Grace Period';
+} else {
+    $statusClass = 'text-muted';
+    $statusText = 'Not Set Up';
+}
+?>
+<span class="<?= $statusClass ?>"><?= $statusText ?></span>

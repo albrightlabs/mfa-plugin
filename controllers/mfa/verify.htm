@@ -1,0 +1,101 @@
+<h2><?= __('Two-Factor Authentication') ?></h2>
+
+<p><?= __('Enter the 6-digit code from your authenticator app to continue.') ?></p>
+
+<div id="mfa-totp-section">
+<?= Form::ajax('onSubmit') ?>
+    <div class="form-elements" role="form">
+
+        <!-- Verification Code -->
+        <div class="form-group">
+            <label class="form-label" for="mfa-code-input">
+                <?= __('Verification Code') ?>
+            </label>
+
+            <input
+                type="text"
+                name="code"
+                id="mfa-code-input"
+                class="form-control"
+                autocomplete="one-time-code"
+                inputmode="numeric"
+                pattern="[0-9]*"
+                maxlength="6"
+                autofocus />
+        </div>
+
+        <!-- Submit -->
+        <button type="submit" class="btn btn-primary">
+            <?= __('Verify') ?>
+        </button>
+
+        <p class="pull-right forgot-password">
+            <a href="<?= Backend::url('backend/auth/signout') ?>" class="text-muted">
+                <?= e(trans('backend::lang.account.sign_out')) ?>
+            </a>
+        </p>
+
+    </div>
+<?= Form::close() ?>
+
+<p class="mt-3">
+    <a href="#" id="mfa-recovery-toggle" class="text-muted">
+        <?= __('Use a recovery code') ?>
+    </a>
+</p>
+</div>
+
+<div id="mfa-recovery-section" style="display:none;">
+    <p><?= __('Enter one of your single-use recovery codes. It will stop working once used.') ?></p>
+
+    <?= Form::ajax('onRecover') ?>
+        <div class="form-elements" role="form">
+            <div class="form-group">
+                <label class="form-label" for="mfa-recovery-input">
+                    <?= __('Recovery Code') ?>
+                </label>
+                <input
+                    type="text"
+                    name="recovery_code"
+                    id="mfa-recovery-input"
+                    class="form-control"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    maxlength="12"
+                    placeholder="xxxxx-xxxxx" />
+            </div>
+
+            <button type="submit" class="btn btn-primary">
+                <?= __('Use recovery code') ?>
+            </button>
+
+            <p class="pull-right forgot-password">
+                <a href="#" id="mfa-recovery-back" class="text-muted">
+                    <?= __('Use authenticator code') ?>
+                </a>
+            </p>
+        </div>
+    <?= Form::close() ?>
+</div>
+
+<script>
+    (function () {
+        var totp = document.getElementById('mfa-totp-section');
+        var recovery = document.getElementById('mfa-recovery-section');
+
+        function show(recoveryMode, focusId) {
+            totp.style.display = recoveryMode ? 'none' : '';
+            recovery.style.display = recoveryMode ? '' : 'none';
+            document.getElementById(focusId).focus();
+        }
+
+        document.getElementById('mfa-recovery-toggle').addEventListener('click', function (e) {
+            e.preventDefault();
+            show(true, 'mfa-recovery-input');
+        });
+        document.getElementById('mfa-recovery-back').addEventListener('click', function (e) {
+            e.preventDefault();
+            show(false, 'mfa-code-input');
+        });
+    })();
+</script>

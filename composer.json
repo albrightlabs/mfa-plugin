@@ -1,0 +1,21 @@
+{
+    "name": "albrightlabs/mfa-plugin",
+    "type": "october-plugin",
+    "description": "Multi-factor authentication (TOTP, recovery codes, grace period) for October CMS backend users.",
+    "keywords": ["octobercms", "backend", "mfa", "2fa", "totp", "authentication", "recovery codes"],
+    "homepage": "https://github.com/albrightlabs/mfa-plugin",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Albright Labs LLC",
+            "homepage": "https://albrightlabs.com"
+        }
+    ],
+    "require": {
+        "php": ">=8.2",
+        "composer/installers": "~1.0",
+        "october/system": ">=3.5",
+        "spomky-labs/otphp": "^11.0",
+        "chillerlan/php-qrcode": "^5.0"
+    }
+}

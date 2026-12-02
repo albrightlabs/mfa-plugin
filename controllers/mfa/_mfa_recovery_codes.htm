@@ -1,0 +1,38 @@
+<?php
+    $recoveryCodes = $recoveryCodes ?? [];
+    $continueUrl   = $continueUrl ?? null;
+?>
+<div id="mfa-recovery-codes" class="mt-3 p-3 bg-light border rounded">
+
+    <h5 class="mt-0 mb-2"><?= __('Your recovery codes') ?></h5>
+
+    <p class="text-danger">
+        <strong><?= __('Save these codes now. They are shown only once.') ?></strong>
+    </p>
+    <p class="text-muted">
+        <?= __('Each code works one time if you lose access to your authenticator app. Store them somewhere safe, such as a password manager.') ?>
+    </p>
+
+    <pre id="mfa-recovery-codes-text" class="mb-3 p-2 bg-white border rounded" style="letter-spacing: 0.08em;"><?= e(implode("\n", $recoveryCodes)) ?></pre>
+
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        <button
+            type="button"
+            class="btn btn-default"
+            onclick="var b=this;navigator.clipboard.writeText(document.getElementById('mfa-recovery-codes-text').textContent.trim()).then(function(){b.textContent='<?= e(__('Copied')) ?>'})">
+            <?= __('Copy codes') ?>
+        </button>
+        <button
+            type="button"
+            class="btn btn-default"
+            onclick="var t=document.getElementById('mfa-recovery-codes-text').textContent.trim()+'\n',a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download='recovery-codes.txt';document.body.appendChild(a);a.click();a.remove()">
+            <?= __('Download .txt') ?>
+        </button>
+        <?php if ($continueUrl): ?>
+            <a href="<?= e($continueUrl) ?>" class="btn btn-primary">
+                <?= __('I have saved my codes, continue') ?>
+            </a>
+        <?php endif ?>
+    </div>
+
+</div>
