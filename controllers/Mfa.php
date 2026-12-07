@@ -56,7 +56,7 @@ class Mfa extends Controller
         $setting = MfaSetting::where('user_id', $user->id)->first();
 
         if (!$setting || !$setting->is_enabled || MfaGate::isVerified($user)) {
-            return Backend::redirect('backend');
+            return MfaGate::redirectToIntended();
         }
     }
 
@@ -98,7 +98,8 @@ class Mfa extends Controller
 
         MfaGate::markVerified($user);
 
-        return Backend::redirect('backend');
+        // Back to the page the user was opening, not the dashboard.
+        return MfaGate::redirectToIntended();
     }
 
     /**
@@ -139,7 +140,7 @@ class Mfa extends Controller
             'count' => $service->countRecoveryCodes($user),
         ]));
 
-        return Backend::redirect('backend');
+        return MfaGate::redirectToIntended();
     }
 
     /**
@@ -156,7 +157,7 @@ class Mfa extends Controller
         $setting = MfaSetting::firstOrNew(['user_id' => $user->id]);
 
         if ($setting->is_enabled) {
-            return Backend::redirect('backend');
+            return MfaGate::redirectToIntended();
         }
 
         $service = new MfaService;
@@ -230,7 +231,8 @@ class Mfa extends Controller
         // Shown once, here. The codes are never stored in plain text or sent again.
         return ['#mfa-setup-container' => $this->makePartial('mfa_recovery_codes', [
             'recoveryCodes' => $recoveryCodes,
-            'continueUrl'   => Backend::url('backend'),
+            // Continue to the page the user was opening when setup was required.
+            'continueUrl'   => MfaGate::pullIntended(),
         ])];
     }
 }

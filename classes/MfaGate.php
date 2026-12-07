@@ -3,6 +3,7 @@
 use Backend;
 use Request;
 use Session;
+use Redirect;
 use Response;
 use BackendAuth;
 use Carbon\Carbon;
@@ -21,6 +22,11 @@ class MfaGate
      * @var string SESSION_KEY holds the id of the user who passed MFA in this session.
      */
     const SESSION_KEY = 'mfa_verified_user_id';
+
+    /**
+     * @var string INTENDED_KEY holds the backend page to return to after MFA.
+     */
+    const INTENDED_KEY = 'mfa_intended_url';
 
     /**
      * realUser returns the signed-in user, ignoring impersonation.
@@ -101,10 +107,13 @@ class MfaGate
     /**
      * redirect returns the response that sends the real user to verify (MFA is
      * on) or setup (it is not). AJAX requests get an AJAX redirect response so
-     * the browser navigates away and the requested handler never runs.
+     * the browser navigates away and the requested handler never runs. The page
+     * being opened is remembered first, so the user lands back on it after MFA.
      */
     public static function redirect()
     {
+        static::rememberIntended();
+
         $user    = static::realUser();
         $setting = $user ? MfaSetting::where('user_id', $user->id)->first() : null;
 
@@ -122,5 +131,67 @@ class MfaGate
         return function_exists('ajax')
             ? ajax()->redirect($redirect)
             : Response::make('', 200, ['X-OCTOBER-REDIRECT' => $redirect->getTargetUrl()]);
+    }
+
+    /**
+     * rememberIntended records the backend page to come back to after MFA: the
+     * page being opened, or for an AJAX request or a form post, the page it was
+     * sent from. Without this every verification ended on the dashboard.
+     */
+    public static function rememberIntended(): void
+    {
+        $url = Request::ajax() || !Request::isMethod('get')
+            ? Request::header('referer')
+            : Request::fullUrl();
+
+        if (static::isSafeIntended($url)) {
+            Session::put(static::INTENDED_KEY, $url);
+        }
+    }
+
+    /**
+     * pullIntended returns the remembered page once (falling back to the
+     * dashboard) and forgets it.
+     */
+    public static function pullIntended(): string
+    {
+        $url = Session::pull(static::INTENDED_KEY);
+
+        return static::isSafeIntended($url) ? $url : Backend::url('backend');
+    }
+
+    /**
+     * redirectToIntended sends the user to the remembered page, or the dashboard.
+     */
+    public static function redirectToIntended()
+    {
+        return Redirect::to(static::pullIntended());
+    }
+
+    /**
+     * isSafeIntended is true only for a backend page on this site: never another
+     * host (no open redirect), and never the MFA or sign-in pages themselves.
+     */
+    public static function isSafeIntended($url): bool
+    {
+        if (!is_string($url) || $url === '') {
+            return false;
+        }
+
+        $base = rtrim(Backend::url(''), '/');
+
+        if ($url !== $base && strpos($url, $base . '/') !== 0 && strpos($url, $base . '?') !== 0) {
+            return false;
+        }
+
+        $path = parse_url($url, PHP_URL_PATH) ?: '';
+
+        foreach (['/albrightlabs/mfa/mfa', '/backend/auth'] as $excluded) {
+            if (stripos($path, $excluded) !== false) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

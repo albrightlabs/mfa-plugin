@@ -3,3 +3,5 @@ v1.0.0:
     - create_mfa_settings_table.php
 v1.0.1:
     - Setup keys are 32 characters (160 bits), short enough to type into an authenticator app by hand.
+v1.0.2:
+    - After the verification code (or a recovery code, or setup), the user returns to the backend page they were opening instead of the dashboard.

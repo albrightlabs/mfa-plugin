@@ -291,6 +291,77 @@ class MfaGateTest extends MfaPluginTestCase
         Request::instance()->headers->remove('X-Requested-With');
     }
 
+    // -- returning to the intended page --------------------------------------
+
+    public function testIntendedPageMustBeABackendPageOnThisSite()
+    {
+        $base = rtrim(\Backend::url(''), '/');
+
+        $this->assertTrue(MfaGate::isSafeIntended($base . '/albrightlabs/albrightlabs/rfps/preview/237'));
+        $this->assertTrue(MfaGate::isSafeIntended($base . '/albrightlabs/albrightlabs/signals?tab=closed'));
+        $this->assertTrue(MfaGate::isSafeIntended($base));
+
+        $this->assertFalse(MfaGate::isSafeIntended('https://evil.example.com/admin/x'), 'another host');
+        $this->assertFalse(MfaGate::isSafeIntended($base . '-evil/x'), 'a lookalike path');
+        $this->assertFalse(MfaGate::isSafeIntended($base . '/albrightlabs/mfa/mfa/verify'), 'the MFA page itself');
+        $this->assertFalse(MfaGate::isSafeIntended($base . '/backend/auth/signin'), 'the sign-in page');
+        $this->assertFalse(MfaGate::isSafeIntended(null));
+        $this->assertFalse(MfaGate::isSafeIntended(''));
+    }
+
+    public function testRedirectRemembersThePageBeingOpenedAndVerifyReturnsToIt()
+    {
+        $user = $this->makeRealUser('intended@example.com');
+        $this->enableFor($user);
+        BackendAuth::setUser($user);
+
+        $page = rtrim(\Backend::url(''), '/') . '/albrightlabs/albrightlabs/rfps/preview/237';
+        $this->app->instance('request', \Illuminate\Http\Request::create($page, 'GET'));
+        Request::clearResolvedInstance('request');
+
+        MfaGate::redirect();
+
+        $this->assertSame($page, Session::get(MfaGate::INTENDED_KEY));
+        $this->assertSame($page, MfaGate::pullIntended());
+        $this->assertNull(Session::get(MfaGate::INTENDED_KEY), 'used once');
+        $this->assertSame(\Backend::url('backend'), MfaGate::pullIntended(), 'nothing remembered: the dashboard');
+    }
+
+    public function testAnAjaxRequestRemembersThePageItCameFrom()
+    {
+        $user = $this->makeRealUser('ajax-intended@example.com');
+        $this->enableFor($user);
+        BackendAuth::setUser($user);
+
+        $from = rtrim(\Backend::url(''), '/') . '/albrightlabs/albrightlabs/tasks/preview/12';
+        $request = \Illuminate\Http\Request::create(rtrim(\Backend::url(''), '/') . '/albrightlabs/albrightlabs/tasks/preview/12', 'POST');
+        $request->headers->set('X-Requested-With', 'XMLHttpRequest');
+        $request->headers->set('referer', $from);
+        $this->app->instance('request', $request);
+        Request::clearResolvedInstance('request');
+
+        MfaGate::redirect();
+
+        $this->assertSame($from, Session::get(MfaGate::INTENDED_KEY));
+    }
+
+    public function testAnOffSiteRefererIsNotRemembered()
+    {
+        $user = $this->makeRealUser('offsite@example.com');
+        $this->enableFor($user);
+        BackendAuth::setUser($user);
+
+        $request = \Illuminate\Http\Request::create(rtrim(\Backend::url(''), '/') . '/x', 'POST');
+        $request->headers->set('X-Requested-With', 'XMLHttpRequest');
+        $request->headers->set('referer', 'https://evil.example.com/phish');
+        $this->app->instance('request', $request);
+        Request::clearResolvedInstance('request');
+
+        MfaGate::redirect();
+
+        $this->assertNull(Session::get(MfaGate::INTENDED_KEY));
+    }
+
     // -- grace period -------------------------------------------------------
 
     public function testGracePeriodIsSevenDaysFromUserCreationNotFirstSignIn()
