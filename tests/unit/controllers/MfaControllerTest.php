@@ -125,6 +125,27 @@ class MfaControllerTest extends MfaPluginTestCase
     }
 
     /**
+     * The code and setup pages take the sign-in page's body class by default,
+     * so CSS that restyles the sign-in page restyles them too.
+     */
+    public function testMatchesSigninStyleByDefault()
+    {
+        $this->assertTrue(Mfa::matchesSigninStyle());
+        $this->assertEquals('signin', (new Mfa())->bodyClass);
+    }
+
+    /**
+     * Turning the setting off leaves October's default auth page.
+     */
+    public function testSigninStyleCanBeTurnedOff()
+    {
+        \Albrightlabs\Mfa\Models\Settings::set('match_signin_style', false);
+
+        $this->assertFalse(Mfa::matchesSigninStyle());
+        $this->assertNotEquals('signin', (new Mfa())->bodyClass);
+    }
+
+    /**
      * testVerifyMethodExists verifies the 'verify' action method is present
      * on the controller.
      */

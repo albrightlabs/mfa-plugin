@@ -164,7 +164,8 @@ class MigrationTest extends MfaPluginTestCase
     {
         $versions = \Yaml::parseFile(plugins_path('albrightlabs/mfa/updates/version.yaml'));
 
-        $this->assertSame(['v1.0.0', 'v1.0.1'], array_keys($versions));
+        // Starts at 1.0.0; later versions add notes, not migrations.
+        $this->assertSame('v1.0.0', array_key_first($versions));
         $this->assertContains('create_mfa_settings_table.php', $versions['v1.0.0']);
         $this->assertCount(1, glob(plugins_path('albrightlabs/mfa/updates/*.php')));
     }

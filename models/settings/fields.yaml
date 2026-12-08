@@ -10,3 +10,9 @@ fields:
         comment: The name displayed in authenticator apps.
         type: text
         span: right
+    match_signin_style:
+        label: Match the sign-in page's look
+        comment: The verification code and setup pages use the same style as the backend sign-in page, including any theme or custom CSS that changes it. Turn off to use October's default page layout.
+        type: switch
+        default: true
+        span: full

@@ -5,3 +5,5 @@ v1.0.1:
     - Setup keys are 32 characters (160 bits), short enough to type into an authenticator app by hand.
 v1.0.2:
     - After the verification code (or a recovery code, or setup), the user returns to the backend page they were opening instead of the dashboard.
+v1.0.3:
+    - The verification code and setup pages match the backend sign-in page's look (a setting, on by default).

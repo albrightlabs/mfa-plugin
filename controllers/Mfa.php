@@ -9,6 +9,7 @@ use Backend\Classes\Controller;
 use Albrightlabs\Mfa\Classes\MfaGate;
 use Albrightlabs\Mfa\Classes\MfaService;
 use Albrightlabs\Mfa\Models\MfaSetting;
+use Albrightlabs\Mfa\Models\Settings;
 use ApplicationException;
 use ValidationException;
 
@@ -33,6 +34,22 @@ class Mfa extends Controller
         parent::__construct();
 
         $this->layout = 'auth';
+
+        // The code and setup pages look like the sign-in page: the same body
+        // class, so a theme or custom backend CSS that restyles the sign-in
+        // page restyles these too. Settings > Multi-Factor Authentication,
+        // on by default.
+        if (static::matchesSigninStyle()) {
+            $this->bodyClass = 'signin';
+        }
+    }
+
+    /**
+     * matchesSigninStyle is whether the MFA pages take the sign-in page's look
+     */
+    public static function matchesSigninStyle(): bool
+    {
+        return (bool) Settings::get('match_signin_style', true);
     }
 
     /**
